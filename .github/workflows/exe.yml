@@ -24,7 +24,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Node.js (if building from web workbench repo)
+      - name: Setup Node.js (if extracting solution from web repo)
         if: ${{ hashFiles('NetWatch.sln') == '' }}
         uses: actions/setup-node@v4
         with:
@@ -34,22 +34,54 @@ jobs:
         if: ${{ hashFiles('NetWatch.sln') == '' }}
         shell: pwsh
         run: |
-          npm install --no-audit --no-fund
+          $toolsDir = Join-Path $env:RUNNER_TEMP "nw-tools"
+          New-Item -ItemType Directory -Force -Path $toolsDir | Out-Null
+          npm --prefix $toolsDir install --no-save --no-audit --no-fund tsx
+          if ($LASTEXITCODE -ne 0) { throw "Failed to install tsx into temp dir." }
+
           @'
           import fs from 'node:fs';
           import path from 'node:path';
-          import { allSolutionFiles } from './src/data/solutionCatalog.ts';
+          import { csharpAppFiles } from './src/data/csharpAppFiles.ts';
+          import { csharpCoreFiles } from './src/data/csharpCoreFiles.ts';
+          import { csharpExtendedServices } from './src/data/csharpExtendedServices.ts';
+          import { csharpFullSuiteFiles } from './src/data/csharpFullSuiteFiles.ts';
+          import { csharpSystemAuditFiles } from './src/data/csharpSystemAuditFiles.ts';
+          import { csharpWinReAndCiFiles } from './src/data/csharpWinReAndCiFiles.ts';
+          import { csharpWorkbenchV4Files } from './src/data/csharpWorkbenchV4Files.ts';
+          import { csharpDiagnosticsV45Files } from './src/data/csharpDiagnosticsV45Files.ts';
+          import { moduleStage23Files } from './src/data/moduleStage23Files.ts';
+          import { csharpServicesFiles } from './src/data/csharpServicesFiles.ts';
 
-          for (const f of allSolutionFiles) {
-            if (f.path.startsWith('.github/')) continue;
+          const files = [
+            ...csharpCoreFiles,
+            ...csharpServicesFiles,
+            ...moduleStage23Files,
+            ...csharpExtendedServices,
+            ...csharpFullSuiteFiles,
+            ...csharpSystemAuditFiles,
+            ...csharpWinReAndCiFiles,
+            ...csharpWorkbenchV4Files,
+            ...csharpDiagnosticsV45Files,
+            ...csharpAppFiles,
+          ];
+
+          let written = 0;
+          for (const f of files) {
+            if (f.path.startsWith('.github/') || f.path === 'README.md') continue;
             const dir = path.dirname(f.path);
             if (dir && dir !== '.') fs.mkdirSync(dir, { recursive: true });
             fs.writeFileSync(f.path, f.content, 'utf8');
+            written++;
           }
-          console.log('Extracted solution files:', allSolutionFiles.length);
+          console.log('Extracted .NET solution files:', written);
           '@ | Set-Content -Path ".\extract-sln.tmp.mts" -Encoding utf8
-          npx tsx .\extract-sln.tmp.mts
-          Remove-Item .\extract-sln.tmp.mts -Force
+
+          $tsxBin = Join-Path $toolsDir "node_modules\.bin\tsx.cmd"
+          & $tsxBin .\extract-sln.tmp.mts
+          $exitCode = $LASTEXITCODE
+          Remove-Item .\extract-sln.tmp.mts -Force -ErrorAction SilentlyContinue
+          if ($exitCode -ne 0) { throw "Solution extraction failed with exit code $exitCode" }
 
       - name: Setup .NET 8 SDK
         uses: actions/setup-dotnet@v4
@@ -73,7 +105,7 @@ jobs:
         run: dotnet restore NetWatch.sln
 
       - name: Build Release configuration
-        run: dotnet build NetWatch.sln -c Release --no-restore
+        run: dotnet build NetWatch.sln -c Release -p:Platform=x64 --no-restore
 
       - name: Publish Standalone Single-File EXE (WinRE / WinPE ready)
         shell: pwsh
@@ -117,16 +149,26 @@ jobs:
         run: |
           $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
           if (-not (Test-Path $iscc)) {
+            $cmd = Get-Command ISCC.exe -ErrorAction SilentlyContinue
+            if ($cmd) { $iscc = $cmd.Source }
+          }
+          if (-not (Test-Path $iscc)) {
             choco install innosetup -y --no-progress
+            $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+            if (-not (Test-Path $iscc)) {
+              $cmd = Get-Command ISCC.exe -ErrorAction SilentlyContinue
+              if ($cmd) { $iscc = $cmd.Source }
+            }
           }
           if (-not (Test-Path $iscc)) {
             throw "Inno Setup compiler (ISCC.exe) not found."
           }
+          "ISCC_PATH=$iscc" >> $env:GITHUB_ENV
 
       - name: Build Windows EXE Installer (Inno Setup)
         shell: pwsh
         run: |
-          $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          $iscc = $env:ISCC_PATH
           $innoDir = Split-Path $iscc -Parent
           $issPath = (Resolve-Path "installer\NetWatch.iss").Path
           $issText = Get-Content $issPath -Raw

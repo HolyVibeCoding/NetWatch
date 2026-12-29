@@ -19,16 +19,26 @@ Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "NetWatch.App", "src\\NetWat
 EndProject
 Global
 \tGlobalSection(SolutionConfigurationPlatforms) = preSolution
+\t\tDebug|Any CPU = Debug|Any CPU
 \t\tDebug|x64 = Debug|x64
+\t\tRelease|Any CPU = Release|Any CPU
 \t\tRelease|x64 = Release|x64
 \tEndGlobalSection
 \tGlobalSection(ProjectConfigurationPlatforms) = postSolution
+\t\t{A12B34C5-D67E-48F9-90AB-1234567890AB}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+\t\t{A12B34C5-D67E-48F9-90AB-1234567890AB}.Debug|Any CPU.Build.0 = Debug|Any CPU
 \t\t{A12B34C5-D67E-48F9-90AB-1234567890AB}.Debug|x64.ActiveCfg = Debug|Any CPU
 \t\t{A12B34C5-D67E-48F9-90AB-1234567890AB}.Debug|x64.Build.0 = Debug|Any CPU
+\t\t{A12B34C5-D67E-48F9-90AB-1234567890AB}.Release|Any CPU.ActiveCfg = Release|Any CPU
+\t\t{A12B34C5-D67E-48F9-90AB-1234567890AB}.Release|Any CPU.Build.0 = Release|Any CPU
 \t\t{A12B34C5-D67E-48F9-90AB-1234567890AB}.Release|x64.ActiveCfg = Release|Any CPU
 \t\t{A12B34C5-D67E-48F9-90AB-1234567890AB}.Release|x64.Build.0 = Release|Any CPU
+\t\t{B23C45D6-E78F-4901-A1BC-2345678901BC}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+\t\t{B23C45D6-E78F-4901-A1BC-2345678901BC}.Debug|Any CPU.Build.0 = Debug|Any CPU
 \t\t{B23C45D6-E78F-4901-A1BC-2345678901BC}.Debug|x64.ActiveCfg = Debug|Any CPU
 \t\t{B23C45D6-E78F-4901-A1BC-2345678901BC}.Debug|x64.Build.0 = Debug|Any CPU
+\t\t{B23C45D6-E78F-4901-A1BC-2345678901BC}.Release|Any CPU.ActiveCfg = Release|Any CPU
+\t\t{B23C45D6-E78F-4901-A1BC-2345678901BC}.Release|Any CPU.Build.0 = Release|Any CPU
 \t\t{B23C45D6-E78F-4901-A1BC-2345678901BC}.Release|x64.ActiveCfg = Release|Any CPU
 \t\t{B23C45D6-E78F-4901-A1BC-2345678901BC}.Release|x64.Build.0 = Release|Any CPU
 \tEndGlobalSection

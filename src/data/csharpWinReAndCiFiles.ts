@@ -101,16 +101,26 @@ jobs:
         run: |
           $iscc = "C:\\Program Files (x86)\\Inno Setup 6\\ISCC.exe"
           if (-not (Test-Path $iscc)) {
+            $cmd = Get-Command ISCC.exe -ErrorAction SilentlyContinue
+            if ($cmd) { $iscc = $cmd.Source }
+          }
+          if (-not (Test-Path $iscc)) {
             choco install innosetup -y --no-progress
+            $iscc = "C:\\Program Files (x86)\\Inno Setup 6\\ISCC.exe"
+            if (-not (Test-Path $iscc)) {
+              $cmd = Get-Command ISCC.exe -ErrorAction SilentlyContinue
+              if ($cmd) { $iscc = $cmd.Source }
+            }
           }
           if (-not (Test-Path $iscc)) {
             throw "Inno Setup compiler (ISCC.exe) not found."
           }
+          "ISCC_PATH=$iscc" >> $env:GITHUB_ENV
 
       - name: Build Windows EXE Installer (Inno Setup)
         shell: pwsh
         run: |
-          $iscc = "C:\\Program Files (x86)\\Inno Setup 6\\ISCC.exe"
+          $iscc = $env:ISCC_PATH
           $innoDir = Split-Path $iscc -Parent
           $issPath = (Resolve-Path "installer\\NetWatch.iss").Path
           $issText = Get-Content $issPath -Raw

@@ -269,7 +269,7 @@ export const moduleRoadmap: ModuleRoadmapItem[] = [
       'Self-contained single-file EXE для запуску без встановлення .NET у середовищі відновлення (X:\\), автопошук офлайн-копій Windows, монтування кущів реєстру та GitHub Actions workflow.',
     windowsApis: ['MiniNT / X:\\ detection', 'reg load / unload', 'GitHub Actions'],
     risks: ['Перед відключенням офлайн-кущів закрити всі відкриті дескриптори'],
-    entryFile: '.github/workflows/build-exe.yml',
+    entryFile: '.github/workflows/exe.yml',
   },
   {
     id: 'minigames',

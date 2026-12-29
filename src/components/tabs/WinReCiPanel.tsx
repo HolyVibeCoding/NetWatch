@@ -11,7 +11,7 @@ export const WinReCiPanel: React.FC<TabProps> = ({ onLog }) => {
   const [mountedHive, setMountedHive] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
-  const workflowFile = allSolutionFiles.find((f) => f.path === '.github/workflows/build-exe.yml');
+  const workflowFile = allSolutionFiles.find((f) => f.path === '.github/workflows/exe.yml');
   const scriptFile = allSolutionFiles.find((f) => f.path === 'scripts/publish-winre.ps1');
 
   const publishCmd =
@@ -126,7 +126,7 @@ export const WinReCiPanel: React.FC<TabProps> = ({ onLog }) => {
             GitHub Actions workflow для білду .exe
           </h3>
           <div className="font-mono text-[11px] text-slate-500 mt-0.5">
-            .github/workflows/build-exe.yml · runs-on: windows-latest
+            .github/workflows/exe.yml · runs-on: windows-latest
           </div>
         </div>
 
@@ -144,7 +144,7 @@ export const WinReCiPanel: React.FC<TabProps> = ({ onLog }) => {
             <>
               <button
                 type="button"
-                onClick={() => copyText('yml', workflowFile.content, 'build-exe.yml')}
+                onClick={() => copyText('yml', workflowFile.content, 'exe.yml')}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-blue-600 hover:bg-blue-700 text-white font-medium"
               >
                 {copiedId === 'yml' ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
@@ -156,7 +156,7 @@ export const WinReCiPanel: React.FC<TabProps> = ({ onLog }) => {
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 font-medium"
               >
                 <Download className="w-3.5 h-3.5" />
-                <span>Завантажити build-exe.yml</span>
+                <span>Завантажити exe.yml</span>
               </button>
             </>
           )}

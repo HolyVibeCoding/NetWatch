@@ -949,7 +949,7 @@ public partial class ConfirmationDialog : Window
   - \`SystemSafetyService\` — SHA-256, \`KillProcessTree\`, \`OpenContainingFolder\`, \`MoveFileEx\`.
   - \`Services/Modules/*\` — AutoRun / AnvirTM, Unlocker (\`rstrtmgr.dll\`), Cleaner, Uninstall & Monitor, Explorer++, NHelper, Process Hacker, Simple Unlocker, RecoveryKit, Сканер 21/21, EFI/BCD аудит, T-Helper / DMHelper, WinRE-середовище.
 - **\`src/NetWatch.App\`** — WPF інтерфейс (\`MainWindow\`, \`NetworkView\`, \`ConfirmationDialog\`, ViewModels та офлайн-міні-ігри).
-- **\`.github/workflows/build-exe.yml\`** — автоматичний білд \`.exe\` для Windows x64 та WinRE.
+- **\`.github/workflows/exe.yml\`** — автоматичний білд \`.exe\` для Windows x64 та WinRE.
 - **\`scripts/publish-winre.ps1\`** — локальна збірка портативного single-file \`.exe\` на флешку відновлення.
 
 ## Усі 16 модулів
@@ -977,7 +977,7 @@ X:\\> E:\\NetWatch\\NetWatch.exe
 \`\`\`
 
 ### Через GitHub Actions (EXE + Windows Інсталятор)
-Workflow \`.github/workflows/build-exe.yml\` автоматично збирає:
+Workflow \`.github/workflows/exe.yml\` автоматично збирає:
 - \`NetWatch-v4-Setup-x64.exe\` — повноцінний Windows інсталятор (Inno Setup 6, self-contained, ярлики та деінсталятор).
 - \`NetWatch-v4-win-x64-WinRE.exe\` — self-contained single-file (не потребує встановленого .NET 8, готовий до WinRE/WinPE).
 - \`NetWatch-v4-win-x64-compact.zip\` — компактна framework-dependent збірка.

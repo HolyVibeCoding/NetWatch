@@ -1,0 +1,196 @@
+name: Build NetWatch v4 EXE & Installer
+
+on:
+  push:
+    branches: [ main, master ]
+    tags: [ 'v*' ]
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:
+    inputs:
+      app_version:
+        description: 'App version for installer (e.g. 4.0.0)'
+        required: false
+        default: '4.0.0'
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows-exe:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js (if building from web workbench repo)
+        if: ${{ hashFiles('NetWatch.sln') == '' }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Extract .NET solution from catalog (if NetWatch.sln not at root)
+        if: ${{ hashFiles('NetWatch.sln') == '' }}
+        shell: pwsh
+        run: |
+          npm install --no-audit --no-fund
+          @'
+          import fs from 'node:fs';
+          import path from 'node:path';
+          import { allSolutionFiles } from './src/data/solutionCatalog.ts';
+
+          for (const f of allSolutionFiles) {
+            if (f.path.startsWith('.github/')) continue;
+            const dir = path.dirname(f.path);
+            if (dir && dir !== '.') fs.mkdirSync(dir, { recursive: true });
+            fs.writeFileSync(f.path, f.content, 'utf8');
+          }
+          console.log('Extracted solution files:', allSolutionFiles.length);
+          '@ | Set-Content -Path ".\extract-sln.tmp.mts" -Encoding utf8
+          npx tsx .\extract-sln.tmp.mts
+          Remove-Item .\extract-sln.tmp.mts -Force
+
+      - name: Setup .NET 8 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Resolve version
+        id: ver
+        shell: pwsh
+        run: |
+          if ("${{ github.ref }}" -match "^refs/tags/v([0-9]+\.[0-9]+\.[0-9]+)") {
+            $v = $Matches[1]
+          } elseif ("${{ github.event.inputs.app_version }}" -match "^([0-9]+\.[0-9]+\.[0-9]+)") {
+            $v = $Matches[1]
+          } else {
+            $v = "4.0.${{ github.run_number }}"
+          }
+          echo "version=$v" >> $env:GITHUB_OUTPUT
+
+      - name: Restore NuGet dependencies
+        run: dotnet restore NetWatch.sln
+
+      - name: Build Release configuration
+        run: dotnet build NetWatch.sln -c Release --no-restore
+
+      - name: Publish Standalone Single-File EXE (WinRE / WinPE ready)
+        shell: pwsh
+        run: |
+          dotnet publish src/NetWatch.App/NetWatch.App.csproj `
+            -c Release `
+            -r win-x64 `
+            --self-contained true `
+            -p:PublishSingleFile=true `
+            -p:IncludeNativeLibrariesForSelfExtract=true `
+            -p:EnableCompressionInSingleFile=true `
+            -p:DebugType=None `
+            -p:DebugSymbols=false `
+            -p:Version=${{ steps.ver.outputs.version }} `
+            -o publish/win-x64-standalone
+
+      - name: Publish Self-Contained App Folder for Installer
+        shell: pwsh
+        run: |
+          dotnet publish src/NetWatch.App/NetWatch.App.csproj `
+            -c Release `
+            -r win-x64 `
+            --self-contained true `
+            -p:DebugType=None `
+            -p:DebugSymbols=false `
+            -p:Version=${{ steps.ver.outputs.version }} `
+            -o publish/win-x64-installer-src
+
+      - name: Publish Compact Framework-Dependent Build
+        shell: pwsh
+        run: |
+          dotnet publish src/NetWatch.App/NetWatch.App.csproj `
+            -c Release `
+            -r win-x64 `
+            --self-contained false `
+            -p:Version=${{ steps.ver.outputs.version }} `
+            -o publish/win-x64-compact
+
+      - name: Ensure Inno Setup 6 is installed
+        shell: pwsh
+        run: |
+          $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) {
+            choco install innosetup -y --no-progress
+          }
+          if (-not (Test-Path $iscc)) {
+            throw "Inno Setup compiler (ISCC.exe) not found."
+          }
+
+      - name: Build Windows EXE Installer (Inno Setup)
+        shell: pwsh
+        run: |
+          $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          $innoDir = Split-Path $iscc -Parent
+          $issPath = (Resolve-Path "installer\NetWatch.iss").Path
+          $issText = Get-Content $issPath -Raw
+          if (-not (Test-Path (Join-Path $innoDir "Languages\Ukrainian.isl"))) {
+            $issText = $issText -replace '(?m)^Name: "ukrainian";.*\r?\n?', ''
+          }
+          if (-not (Test-Path (Join-Path $innoDir "Languages\Russian.isl"))) {
+            $issText = $issText -replace '(?m)^Name: "russian";.*\r?\n?', ''
+          }
+          Set-Content -Path $issPath -Value $issText -Encoding utf8
+
+          $srcDir = (Resolve-Path "publish/win-x64-installer-src").Path
+          $outDir = (Resolve-Path "publish").Path
+          & $iscc `
+            "/DMyAppVersion=${{ steps.ver.outputs.version }}" `
+            "/DSourceDir=$srcDir" `
+            "/DOutputDir=$outDir" `
+            "$issPath"
+          if ($LASTEXITCODE -ne 0) {
+            throw "ISCC.exe failed with exit code $LASTEXITCODE"
+          }
+          if (-not (Test-Path "publish/NetWatch-v4-Setup-x64.exe")) {
+            throw "NetWatch-v4-Setup-x64.exe was not generated."
+          }
+
+      - name: Package Portable EXE, Compact ZIP & SHA-256 Checksums
+        shell: pwsh
+        run: |
+          Copy-Item publish/win-x64-standalone/NetWatch.exe publish/NetWatch-v4-win-x64-WinRE.exe -Force
+          Compress-Archive -Path publish/win-x64-compact/* -DestinationPath publish/NetWatch-v4-win-x64-compact.zip -Force
+
+          $files = @(
+            "publish/NetWatch-v4-Setup-x64.exe",
+            "publish/NetWatch-v4-win-x64-WinRE.exe",
+            "publish/NetWatch-v4-win-x64-compact.zip"
+          )
+          $lines = foreach ($f in $files) {
+            $h = (Get-FileHash $f -Algorithm SHA256).Hash
+            $name = Split-Path $f -Leaf
+            "SHA256 ($name) = $h"
+          }
+          $lines | Out-File -Encoding utf8 publish/SHA256SUMS.txt
+          Get-Content publish/SHA256SUMS.txt
+
+      - name: Upload Build Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: NetWatch-v4-Windows-x64
+          path: |
+            publish/NetWatch-v4-Setup-x64.exe
+            publish/NetWatch-v4-win-x64-WinRE.exe
+            publish/NetWatch-v4-win-x64-compact.zip
+            publish/SHA256SUMS.txt
+          retention-days: 30
+
+      - name: Publish GitHub Release (Tag or Main / Manual)
+        if: github.event_name != 'pull_request' && (startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master' || github.event_name == 'workflow_dispatch')
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('v{0}', steps.ver.outputs.version) }}
+          name: NetWatch v${{ steps.ver.outputs.version }}
+          files: |
+            publish/NetWatch-v4-Setup-x64.exe
+            publish/NetWatch-v4-win-x64-WinRE.exe
+            publish/NetWatch-v4-win-x64-compact.zip
+            publish/SHA256SUMS.txt
+          generate_release_notes: true

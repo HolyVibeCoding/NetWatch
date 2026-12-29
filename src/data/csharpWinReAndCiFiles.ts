@@ -2,8 +2,8 @@ import { SolutionFile } from './projectTypes';
 
 export const csharpWinReAndCiFiles: SolutionFile[] = [
   {
-    path: '.github/workflows/build-exe.yml',
-    name: 'build-exe.yml',
+    path: '.github/workflows/exe.yml',
+    name: 'exe.yml',
     folder: '.github/workflows',
     language: 'markdown',
     stage: 'Stage 1',

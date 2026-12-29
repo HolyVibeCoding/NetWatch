@@ -68,7 +68,7 @@ X:\> E:\NetWatch\NetWatch.exe
 ```
 
 ### GitHub Actions workflow
-Файл `.github/workflows/build-exe.yml` (включено до архіву `NetWatch-v4.zip`) автоматично збирає:
+Файл `.github/workflows/exe.yml` (включено до проєкту та архіву `NetWatch-v4.zip`) автоматично збирає:
 - `NetWatch-v4-win-x64-WinRE.exe` — self-contained single-file без залежності від встановленого .NET 8;
 - `NetWatch-v4-win-x64-compact.zip` — компактна збірка;
 - `SHA256SUMS.txt` — контрольні суми;

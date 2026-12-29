@@ -629,8 +629,8 @@ public sealed class SqliteStorageService : IStorageService
 
     private static string Csv(string value)
     {
-        if (string.IsNullOrEmpty(value)) return "\"\"";
-        return $"\"{value.Replace("\"", "\"\"")}\"";
+        if (string.IsNullOrEmpty(value)) return "\\"\\"";
+        return $"\\"{value.Replace("\\"", "\\"\\"")}\\"";
     }
 }
 `,
@@ -722,7 +722,7 @@ public sealed class SystemSafetyService : ISystemSafetyService
 
             if (File.Exists(filePath))
             {
-                Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{filePath}\"")
+                Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\\"{filePath}\\"")
                 {
                     UseShellExecute = true
                 });
@@ -732,7 +732,7 @@ public sealed class SystemSafetyService : ISystemSafetyService
             string? dir = Path.GetDirectoryName(filePath);
             if (!string.IsNullOrWhiteSpace(dir) && Directory.Exists(dir))
             {
-                Process.Start(new ProcessStartInfo("explorer.exe", $"\"{dir}\"")
+                Process.Start(new ProcessStartInfo("explorer.exe", $"\\"{dir}\\"")
                 {
                     UseShellExecute = true
                 });

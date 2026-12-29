@@ -60,6 +60,7 @@ jobs:
         run: dotnet build NetWatch.sln -c Release --no-restore
 
       - name: Publish Standalone Single-File EXE (WinRE / WinPE ready)
+        shell: pwsh
         run: |
           dotnet publish src/NetWatch.App/NetWatch.App.csproj \`
             -c Release \`
@@ -74,6 +75,7 @@ jobs:
             -o publish/win-x64-standalone
 
       - name: Publish Self-Contained App Folder for Installer
+        shell: pwsh
         run: |
           dotnet publish src/NetWatch.App/NetWatch.App.csproj \`
             -c Release \`
@@ -85,6 +87,7 @@ jobs:
             -o publish/win-x64-installer-src
 
       - name: Publish Compact Framework-Dependent Build
+        shell: pwsh
         run: |
           dotnet publish src/NetWatch.App/NetWatch.App.csproj \`
             -c Release \`
@@ -108,13 +111,30 @@ jobs:
         shell: pwsh
         run: |
           $iscc = "C:\\Program Files (x86)\\Inno Setup 6\\ISCC.exe"
+          $innoDir = Split-Path $iscc -Parent
+          $issPath = (Resolve-Path "installer\\NetWatch.iss").Path
+          $issText = Get-Content $issPath -Raw
+          if (-not (Test-Path (Join-Path $innoDir "Languages\\Ukrainian.isl"))) {
+            $issText = $issText -replace '(?m)^Name: "ukrainian";.*\\r?\\n?', ''
+          }
+          if (-not (Test-Path (Join-Path $innoDir "Languages\\Russian.isl"))) {
+            $issText = $issText -replace '(?m)^Name: "russian";.*\\r?\\n?', ''
+          }
+          Set-Content -Path $issPath -Value $issText -Encoding utf8
+
           $srcDir = (Resolve-Path "publish/win-x64-installer-src").Path
           $outDir = (Resolve-Path "publish").Path
           & $iscc \`
             "/DMyAppVersion=\${{ steps.ver.outputs.version }}" \`
             "/DSourceDir=$srcDir" \`
             "/DOutputDir=$outDir" \`
-            "installer\\NetWatch.iss"
+            "$issPath"
+          if ($LASTEXITCODE -ne 0) {
+            throw "ISCC.exe failed with exit code $LASTEXITCODE"
+          }
+          if (-not (Test-Path "publish/NetWatch-v4-Setup-x64.exe")) {
+            throw "NetWatch-v4-Setup-x64.exe was not generated."
+          }
 
       - name: Package Portable EXE, Compact ZIP & SHA-256 Checksums
         shell: pwsh
@@ -146,10 +166,12 @@ jobs:
             publish/SHA256SUMS.txt
           retention-days: 30
 
-      - name: Publish GitHub Release on Tag
-        if: startsWith(github.ref, 'refs/tags/v')
+      - name: Publish GitHub Release (Tag or Main / Manual)
+        if: github.event_name != 'pull_request' && (startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master' || github.event_name == 'workflow_dispatch')
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: \${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('v{0}', steps.ver.outputs.version) }}
+          name: NetWatch v\${{ steps.ver.outputs.version }}
           files: |
             publish/NetWatch-v4-Setup-x64.exe
             publish/NetWatch-v4-win-x64-WinRE.exe
@@ -350,8 +372,8 @@ public sealed class WinReEnvironmentService
 
         try
         {
-            RunReg($"load HKLM\\\\{prefix}_SOFTWARE \"{target.SoftwareHivePath}\"");
-            RunReg($"load HKLM\\\\{prefix}_SYSTEM \"{target.SystemHivePath}\"");
+            RunReg($"load HKLM\\\\{prefix}_SOFTWARE \\"{target.SoftwareHivePath}\\"");
+            RunReg($"load HKLM\\\\{prefix}_SYSTEM \\"{target.SystemHivePath}\\"");
             return SafeResult<string>.Ok($"Змонтовано HKLM\\\\{prefix}_SOFTWARE та HKLM\\\\{prefix}_SYSTEM");
         }
         catch (Exception ex)

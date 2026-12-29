@@ -103,7 +103,7 @@ public sealed class SystemThreatScannerService
     {
         try
         {
-            using var p = Process.Start(new ProcessStartInfo("powershell.exe", "-NoProfile -Command \"(Get-Tpm).TpmPresent\"")
+            using var p = Process.Start(new ProcessStartInfo("powershell.exe", "-NoProfile -Command \\"(Get-Tpm).TpmPresent\\"")
             {
                 RedirectStandardOutput = true, UseShellExecute = false, CreateNoWindow = true
             });
@@ -201,7 +201,7 @@ public sealed class SystemThreatScannerService
             Directory.CreateDirectory(backupDirectory);
             string bcdBackup = Path.Combine(backupDirectory, $"bcd_backup_{DateTime.Now:yyyyMMdd_HHmmss}.bcd");
 
-            RunCmd("bcdedit.exe", $"/export \"{bcdBackup}\"");
+            RunCmd("bcdedit.exe", $"/export \\"{bcdBackup}\\"");
             actions.Add($"BCD backup saved: {bcdBackup}");
 
             foreach (var target in new[] { "taskmgr.exe", "regedit.exe", "cmd.exe" })
@@ -268,7 +268,7 @@ public sealed class BootloaderAuditService
 {
     public SafeResult<string> ExportBcdBackup(string backupFilePath)
     {
-        return RunBcdEdit($"/export \"{backupFilePath}\"");
+        return RunBcdEdit($"/export \\"{backupFilePath}\\"");
     }
 
     public SafeResult<string> DisableTestSigning()
@@ -290,7 +290,7 @@ public sealed class BootloaderAuditService
     {
         try
         {
-            using var p = Process.Start(new ProcessStartInfo("bcdboot.exe", $"\"{windowsDir}\" /f ALL")
+            using var p = Process.Start(new ProcessStartInfo("bcdboot.exe", $"\\"{windowsDir}\\" /f ALL")
             {
                 RedirectStandardOutput = true, RedirectStandardError = true,
                 UseShellExecute = false, CreateNoWindow = true
@@ -461,9 +461,9 @@ public sealed class SystemRepairToolkitService
 
     public SafeResult<string> TakeOwnershipOfFile(string targetPath)
     {
-        var take = RunCmd("takeown.exe", $"/f \"{targetPath}\" /a");
+        var take = RunCmd("takeown.exe", $"/f \\"{targetPath}\\" /a");
         if (!take.IsSuccess) return take;
-        return RunCmd("icacls.exe", $"\"{targetPath}\" /grant Administrators:F");
+        return RunCmd("icacls.exe", $"\\"{targetPath}\\" /grant Administrators:F");
     }
 
     public SafeResult<string> CreateLocalAdminAccount(string username, string password)
@@ -472,19 +472,19 @@ public sealed class SystemRepairToolkitService
         if (string.IsNullOrWhiteSpace(username) || string.IsNullOrWhiteSpace(password))
             return SafeResult<string>.Fail("Вкажіть логін та пароль.");
 
-        var add = RunCmd("net.exe", $"user \"{username}\" \"{password}\" /add");
+        var add = RunCmd("net.exe", $"user \\"{username}\\" \\"{password}\\" /add");
         if (!add.IsSuccess) return add;
-        return RunCmd("net.exe", $"localgroup Administrators \"{username}\" /add");
+        return RunCmd("net.exe", $"localgroup Administrators \\"{username}\\" /add");
     }
 
     public SafeResult<string> ListVolumeShadowCopies() =>
         RunCmd("vssadmin.exe", "list shadows");
 
     public SafeResult<string> LoadOfflineRegistryHive(string mountName, string hiveFilePath) =>
-        RunCmd("reg.exe", $"load \"HKLM\\\\{mountName}\" \"{hiveFilePath}\"");
+        RunCmd("reg.exe", $"load \\"HKLM\\\\{mountName}\\" \\"{hiveFilePath}\\"");
 
     public SafeResult<string> UnloadOfflineRegistryHive(string mountName) =>
-        RunCmd("reg.exe", $"unload \"HKLM\\\\{mountName}\"");
+        RunCmd("reg.exe", $"unload \\"HKLM\\\\{mountName}\\"");
 
     public SafeResult<string> VerifyAccessibilityBinaryWithSfc(string fileName)
     {
@@ -492,7 +492,7 @@ public sealed class SystemRepairToolkitService
         if (fileName is not ("sethc.exe" or "utilman.exe" or "LogonUI.exe"))
             return SafeResult<string>.Fail("Дозволено лише перевірку sethc.exe, utilman.exe або LogonUI.exe.");
         string full = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), fileName);
-        return RunCmd("sfc.exe", $"/scanfile=\"{full}\"");
+        return RunCmd("sfc.exe", $"/scanfile=\\"{full}\\"");
     }
 
     private static SafeResult<string> RunCmd(string exe, string args)

@@ -51,7 +51,7 @@ public sealed class DiagnosticsAssistantService
         "malware_lock" =>
         [
             new("check_policies", "reg.exe", "query HKCU\\\\Software\\\\Microsoft\\\\Windows\\\\CurrentVersion\\\\Policies\\\\System", "Перевіряє, чи не заблоковано Диспетчер завдань політиками.", false, true),
-            new("check_winlogon", "reg.exe", "query \"HKLM\\\\SOFTWARE\\\\Microsoft\\\\Windows NT\\\\CurrentVersion\\\\Winlogon\"", "Перевіряє значення Shell та Userinit.", false, true),
+            new("check_winlogon", "reg.exe", "query \\"HKLM\\\\SOFTWARE\\\\Microsoft\\\\Windows NT\\\\CurrentVersion\\\\Winlogon\\"", "Перевіряє значення Shell та Userinit.", false, true),
             new("unlock_taskmgr", "reg.exe", "delete HKCU\\\\Software\\\\Microsoft\\\\Windows\\\\CurrentVersion\\\\Policies\\\\System /v DisableTaskMgr /f", "Повертає доступ до Диспетчера завдань.", true, false)
         ],
         _ =>

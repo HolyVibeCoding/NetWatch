@@ -29,7 +29,7 @@ public sealed class RecoveryKitService
             foreach (string hive in hives)
             {
                 string target = Path.Combine(destinationFolder, $"{hive}_{DateTime.Now:yyyyMMdd_HHmm}.hiv");
-                var res = RunProcess("reg.exe", $"save HKLM\\\\{hive} \"{target}\" /y");
+                var res = RunProcess("reg.exe", $"save HKLM\\\\{hive} \\"{target}\\" /y");
                 log.Add(res.IsSuccess ? $"OK: {hive} -> {target}" : $"FAIL: {hive} ({res.ErrorMessage})");
             }
 
@@ -45,7 +45,7 @@ public sealed class RecoveryKitService
     {
         string safeDesc = description.Replace("'", "");
         return RunProcess("powershell.exe",
-            $"-NoProfile -Command \"Checkpoint-Computer -Description '{safeDesc}' -RestorePointType 'MODIFY_SETTINGS'\"");
+            $"-NoProfile -Command \\"Checkpoint-Computer -Description '{safeDesc}' -RestorePointType 'MODIFY_SETTINGS'\\"");
     }
 
     public SafeResult<string> SetSafeBootMode(string mode = "minimal")
@@ -186,7 +186,7 @@ public sealed class SimpleUnlockerFullService
     {
         try
         {
-            using var proc = Process.Start(new ProcessStartInfo("attrib.exe", $"-h -s -r \"{folderPath}\\*\" /s /d")
+            using var proc = Process.Start(new ProcessStartInfo("attrib.exe", $"-h -s -r \\"{folderPath}\\\\*\\" /s /d")
             {
                 UseShellExecute = false,
                 CreateNoWindow = true
@@ -307,7 +307,7 @@ public sealed class AnvirStartupGuardService
     {
         try
         {
-            string args = $"/Create /SC ONLOGON /DELAY 0000:{delaySeconds:D2} /TN \"NetWatch_Delayed_{taskName}\" /TR \"\\\"{exePath}\\\"\" /F";
+            string args = $"/Create /SC ONLOGON /DELAY 0000:{delaySeconds:D2} /TN \\"NetWatch_Delayed_{taskName}\\" /TR \\"\\\\\\"{exePath}\\\\\\"\\" /F";
             using var proc = Process.Start(new ProcessStartInfo("schtasks.exe", args)
             {
                 RedirectStandardOutput = true,
@@ -459,7 +459,7 @@ public sealed class ExplorerPlusService
         try
         {
             string exe = powerShell ? "powershell.exe" : "cmd.exe";
-            string args = powerShell ? $"-NoExit -Command Set-Location -LiteralPath '{directory}'" : $"/K cd /d \"{directory}\"";
+            string args = powerShell ? $"-NoExit -Command Set-Location -LiteralPath '{directory}'" : $"/K cd /d \\"{directory}\\"";
             var psi = new ProcessStartInfo(exe, args) { UseShellExecute = true };
             if (elevated) psi.Verb = "runas";
             Process.Start(psi);

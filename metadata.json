@@ -1,0 +1,6 @@
+{
+  "name": "NetWatch v3 Workbench",
+  "description": "Архітектура, повний код Stage 1 на C# (.NET 8, WPF, CommunityToolkit.Mvvm, SQLite) та інтерактивний макет десктопної утиліти NetWatch v3 для Windows.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

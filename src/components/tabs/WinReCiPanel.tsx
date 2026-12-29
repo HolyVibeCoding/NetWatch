@@ -133,8 +133,9 @@ export const WinReCiPanel: React.FC<TabProps> = ({ onLog }) => {
         <ol className="space-y-1.5 list-decimal list-inside text-slate-700 dark:text-slate-300">
           <li>Checkout репозиторію та встановлення .NET 8 SDK</li>
           <li><span className="font-mono">dotnet restore</span> і <span className="font-mono">dotnet build -c Release</span></li>
-          <li>Збірка <span className="font-mono">NetWatch-v4-win-x64-WinRE.exe</span> (self-contained single-file)</li>
-          <li>Збірка компактного <span className="font-mono">NetWatch-v4-win-x64-compact.zip</span></li>
+          <li>Збірка <span className="font-mono">NetWatch-v4-Setup-x64.exe</span> (інсталятор Inno Setup 6)</li>
+          <li>Збірка <span className="font-mono">NetWatch-v4-win-x64-WinRE.exe</span> (автономний single-file)</li>
+          <li>Збірка <span className="font-mono">NetWatch-v4-win-x64-Compact.exe</span> (компактний single-file)</li>
           <li>Генерація <span className="font-mono">SHA256SUMS.txt</span> та завантаження Artifacts</li>
           <li>Автопублікація у GitHub Releases при створенні тегу <span className="font-mono">v*</span></li>
         </ol>

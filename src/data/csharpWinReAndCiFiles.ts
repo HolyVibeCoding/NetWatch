@@ -86,13 +86,16 @@ jobs:
             -p:Version=\${{ steps.ver.outputs.version }} \`
             -o publish/win-x64-installer-src
 
-      - name: Publish Compact Framework-Dependent Build
+      - name: Publish Compact Framework-Dependent EXE
         shell: pwsh
         run: |
           dotnet publish src/NetWatch.App/NetWatch.App.csproj \`
             -c Release \`
             -r win-x64 \`
             --self-contained false \`
+            -p:PublishSingleFile=true \`
+            -p:DebugType=None \`
+            -p:DebugSymbols=false \`
             -p:Version=\${{ steps.ver.outputs.version }} \`
             -o publish/win-x64-compact
 
@@ -146,16 +149,16 @@ jobs:
             throw "NetWatch-v4-Setup-x64.exe was not generated."
           }
 
-      - name: Package Portable EXE, Compact ZIP & SHA-256 Checksums
+      - name: Package All 3 EXEs & SHA-256 Checksums
         shell: pwsh
         run: |
           Copy-Item publish/win-x64-standalone/NetWatch.exe publish/NetWatch-v4-win-x64-WinRE.exe -Force
-          Compress-Archive -Path publish/win-x64-compact/* -DestinationPath publish/NetWatch-v4-win-x64-compact.zip -Force
+          Copy-Item publish/win-x64-compact/NetWatch.exe publish/NetWatch-v4-win-x64-Compact.exe -Force
 
           $files = @(
             "publish/NetWatch-v4-Setup-x64.exe",
             "publish/NetWatch-v4-win-x64-WinRE.exe",
-            "publish/NetWatch-v4-win-x64-compact.zip"
+            "publish/NetWatch-v4-win-x64-Compact.exe"
           )
           $lines = foreach ($f in $files) {
             $h = (Get-FileHash $f -Algorithm SHA256).Hash
@@ -172,7 +175,7 @@ jobs:
           path: |
             publish/NetWatch-v4-Setup-x64.exe
             publish/NetWatch-v4-win-x64-WinRE.exe
-            publish/NetWatch-v4-win-x64-compact.zip
+            publish/NetWatch-v4-win-x64-Compact.exe
             publish/SHA256SUMS.txt
           retention-days: 30
 
@@ -185,7 +188,7 @@ jobs:
           files: |
             publish/NetWatch-v4-Setup-x64.exe
             publish/NetWatch-v4-win-x64-WinRE.exe
-            publish/NetWatch-v4-win-x64-compact.zip
+            publish/NetWatch-v4-win-x64-Compact.exe
             publish/SHA256SUMS.txt
           generate_release_notes: true
 `,

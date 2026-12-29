@@ -68,11 +68,12 @@ X:\> E:\NetWatch\NetWatch.exe
 ```
 
 ### GitHub Actions workflow
-Файл `.github/workflows/exe.yml` (включено до проєкту та архіву `NetWatch-v4.zip`) автоматично збирає:
-- `NetWatch-v4-win-x64-WinRE.exe` — self-contained single-file без залежності від встановленого .NET 8;
-- `NetWatch-v4-win-x64-compact.zip` — компактна збірка;
+Файл `.github/workflows/exe.yml` (включено до проєкту та архіву `NetWatch-v4.zip`) автоматично збирає три `.exe`:
+- `NetWatch-v4-Setup-x64.exe` — повноцінний Windows-інсталятор (Inno Setup 6);
+- `NetWatch-v4-win-x64-WinRE.exe` — автономний self-contained single-file без залежності від встановленого .NET 8;
+- `NetWatch-v4-win-x64-Compact.exe` — компактний framework-dependent single-file;
 - `SHA256SUMS.txt` — контрольні суми;
-- автоматичну публікацію у **GitHub Releases** при створенні тегу `v*`.
+- автоматичну публікацію у **GitHub Releases** при пуші в `main`, запуску вручну або створенні тегу `v*`.
 
 ## Структура проєкту
 

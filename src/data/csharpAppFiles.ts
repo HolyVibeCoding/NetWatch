@@ -980,7 +980,7 @@ X:\\> E:\\NetWatch\\NetWatch.exe
 Workflow \`.github/workflows/exe.yml\` автоматично збирає:
 - \`NetWatch-v4-Setup-x64.exe\` — повноцінний Windows інсталятор (Inno Setup 6, self-contained, ярлики та деінсталятор).
 - \`NetWatch-v4-win-x64-WinRE.exe\` — self-contained single-file (не потребує встановленого .NET 8, готовий до WinRE/WinPE).
-- \`NetWatch-v4-win-x64-compact.zip\` — компактна framework-dependent збірка.
+- \`NetWatch-v4-win-x64-Compact.exe\` — компактна framework-dependent single-file збірка.
 - \`SHA256SUMS.txt\` — контрольні суми всіх файлів.
 
 При створенні тегу \`v*\` артефакти автоматично публікуються у **GitHub Releases**.

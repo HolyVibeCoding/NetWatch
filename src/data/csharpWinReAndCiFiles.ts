@@ -168,13 +168,29 @@ jobs:
           $lines | Out-File -Encoding utf8 publish/SHA256SUMS.txt
           Get-Content publish/SHA256SUMS.txt
 
-      - name: Upload Build Artifacts
+      - name: Upload Artifact 1 - Windows Installer EXE
         uses: actions/upload-artifact@v4
         with:
-          name: NetWatch-v4-Windows-x64
+          name: NetWatch-v4-Setup-x64
           path: |
             publish/NetWatch-v4-Setup-x64.exe
+            publish/SHA256SUMS.txt
+          retention-days: 30
+
+      - name: Upload Artifact 2 - Portable WinRE EXE
+        uses: actions/upload-artifact@v4
+        with:
+          name: NetWatch-v4-WinRE-x64
+          path: |
             publish/NetWatch-v4-win-x64-WinRE.exe
+            publish/SHA256SUMS.txt
+          retention-days: 30
+
+      - name: Upload Artifact 3 - Compact EXE
+        uses: actions/upload-artifact@v4
+        with:
+          name: NetWatch-v4-Compact-x64
+          path: |
             publish/NetWatch-v4-win-x64-Compact.exe
             publish/SHA256SUMS.txt
           retention-days: 30

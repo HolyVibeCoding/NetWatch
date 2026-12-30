@@ -144,49 +144,76 @@ public partial class App : Application
         DispatcherUnhandledException += OnDispatcherUnhandledException;
         AppDomain.CurrentDomain.UnhandledException += OnDomainUnhandledException;
 
-        var services = new ServiceCollection();
-
-        // Core services
-        services.AddSingleton<IConnectionCollector, NetworkCollectorService>();
-        services.AddSingleton<IConnectionEnricher>(_ =>
-        {
-            string? mmdbPath = System.IO.Path.Combine(AppContext.BaseDirectory, "Data", "GeoLite2-Country.mmdb");
-            return new FilterEnricherService(maxMindMmdbPath: mmdbPath);
-        });
-        services.AddSingleton<IConnectionAnalyzer, ConnectionAnalyzer>();
-        services.AddSingleton<IStorageService, SqliteStorageService>();
-        services.AddSingleton<ISystemSafetyService, SystemSafetyService>();
-        services.AddSingleton<IConfirmationService, ConfirmationDialogService>();
-
-        // ViewModels
-        services.AddSingleton<NetworkViewModel>();
-        services.AddSingleton<AutoRunViewModel>();
-        services.AddSingleton<UninstallMonitorViewModel>();
-        services.AddSingleton<UnlockerViewModel>();
-        services.AddSingleton<CleanerViewModel>();
-        services.AddSingleton<ExplorerCmdViewModel>();
-        services.AddSingleton<HttpLogViewModel>();
-        services.AddSingleton<MainViewModel>();
-
-        // Main Window
-        services.AddSingleton<MainWindow>();
-
-        Services = services.BuildServiceProvider();
-
         try
         {
-            var storage = Services.GetRequiredService<IStorageService>();
-            await storage.InitializeAsync();
-            await storage.LogAuditAsync("INFO", "App", "NetWatch v4 запущено.");
+            var services = new ServiceCollection();
+
+            // Core services
+            services.AddSingleton<IConnectionCollector, NetworkCollectorService>();
+            services.AddSingleton<IConnectionEnricher>(_ =>
+            {
+                string? mmdbPath = System.IO.Path.Combine(AppContext.BaseDirectory, "Data", "GeoLite2-Country.mmdb");
+                return new FilterEnricherService(maxMindMmdbPath: mmdbPath);
+            });
+            services.AddSingleton<IConnectionAnalyzer, ConnectionAnalyzer>();
+            services.AddSingleton<IStorageService, SqliteStorageService>();
+            services.AddSingleton<ISystemSafetyService, SystemSafetyService>();
+            services.AddSingleton<IConfirmationService, ConfirmationDialogService>();
+
+            // ViewModels
+            services.AddSingleton<NetworkViewModel>();
+            services.AddSingleton<AutoRunViewModel>();
+            services.AddSingleton<UninstallMonitorViewModel>();
+            services.AddSingleton<UnlockerViewModel>();
+            services.AddSingleton<CleanerViewModel>();
+            services.AddSingleton<ExplorerCmdViewModel>();
+            services.AddSingleton<HttpLogViewModel>();
+            services.AddSingleton<MainViewModel>();
+
+            // Main Window
+            services.AddSingleton<MainWindow>();
+
+            Services = services.BuildServiceProvider();
+
+            var window = Services.GetRequiredService<MainWindow>();
+            window.DataContext = Services.GetRequiredService<MainViewModel>();
+            window.Show();
+
+            try
+            {
+                var storage = Services.GetRequiredService<IStorageService>();
+                await storage.InitializeAsync();
+                await storage.LogAuditAsync("INFO", "App", "NetWatch v4 запущено.");
+            }
+            catch (Exception ex)
+            {
+                WriteStartupLog(ex);
+                MessageBox.Show($"Помилка ініціалізації SQLite: {ex.Message}", "NetWatch v4", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
         }
         catch (Exception ex)
         {
-            MessageBox.Show($"Помилка ініціалізації SQLite: {ex.Message}", "NetWatch v4", MessageBoxButton.OK, MessageBoxImage.Error);
+            WriteStartupLog(ex);
+            MessageBox.Show($"Помилка запуску NetWatch v4:\\n{ex.Message}\\n\\nДеталі збережено у %LocalAppData%\\\\NetWatchV4\\\\startup-error.log", "NetWatch v4", MessageBoxButton.OK, MessageBoxImage.Error);
+            Shutdown(-1);
         }
+    }
 
-        var window = Services.GetRequiredService<MainWindow>();
-        window.DataContext = Services.GetRequiredService<MainViewModel>();
-        window.Show();
+    private static void WriteStartupLog(Exception ex)
+    {
+        try
+        {
+            string dir = System.IO.Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "NetWatchV4");
+            System.IO.Directory.CreateDirectory(dir);
+            System.IO.File.AppendAllText(
+                System.IO.Path.Combine(dir, "startup-error.log"),
+                $"[{DateTimeOffset.UtcNow:O}] {ex}\\n\\n");
+        }
+        catch
+        {
+        }
     }
 
     private void OnDispatcherUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)
@@ -752,7 +779,7 @@ public partial class MainWindow : Window
                 <CheckBox Content="Лише підозрілі" IsChecked="{Binding OnlySuspicious}" VerticalAlignment="Center" Margin="0,0,12,0"/>
                 <CheckBox Content="UDP" IsChecked="{Binding IncludeUdp}" VerticalAlignment="Center" Margin="0,0,16,0"/>
 
-                <Button Content="{Binding IsPaused, StringFormat=Пауза: {0}}" Command="{Binding TogglePauseCommand}" Margin="0,0,8,0"/>
+                <Button Content="{Binding IsPaused, StringFormat='Пауза: {0}'}" Command="{Binding TogglePauseCommand}" Margin="0,0,8,0"/>
                 <Button Content="Оновити" Command="{Binding RefreshCommand}" Margin="0,0,8,0"/>
 
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">

@@ -94,10 +94,12 @@ jobs:
             -r win-x64 \`
             --self-contained false \`
             -p:PublishSingleFile=true \`
+            -p:IncludeNativeLibrariesForSelfExtract=true \`
             -p:DebugType=None \`
             -p:DebugSymbols=false \`
             -p:Version=\${{ steps.ver.outputs.version }} \`
             -o publish/win-x64-compact
+          Get-ChildItem publish/win-x64-compact
 
       - name: Ensure Inno Setup 6 is installed
         shell: pwsh

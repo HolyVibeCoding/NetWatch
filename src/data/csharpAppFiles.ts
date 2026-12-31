@@ -21,7 +21,6 @@ export const csharpAppFiles: SolutionFile[] = [
     <RootNamespace>NetWatch.App</RootNamespace>
     <AssemblyName>NetWatch</AssemblyName>
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
-    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
   </PropertyGroup>
 
   <ItemGroup>

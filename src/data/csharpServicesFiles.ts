@@ -353,6 +353,12 @@ namespace NetWatch.Core.Services;
 public sealed class SqliteStorageService : IStorageService
 {
     private readonly string _connectionString;
+    private bool _sqliteReady;
+    private readonly object _memLock = new();
+    private readonly List<AuditLogEntry> _memLogs = [];
+    private readonly List<AllowlistEntry> _memAllowlist = [];
+    private readonly Dictionary<string, string> _memTags = new(StringComparer.OrdinalIgnoreCase);
+    private long _nextMemId = 1;
 
     public SqliteStorageService(string? customDbPath = null)
     {
@@ -366,98 +372,121 @@ public sealed class SqliteStorageService : IStorageService
 
     public async Task InitializeAsync(CancellationToken ct = default)
     {
-        await using var conn = new SqliteConnection(_connectionString);
-        await conn.OpenAsync(ct);
+        try
+        {
+            SQLitePCL.Batteries_V2.Init();
+            await using var conn = new SqliteConnection(_connectionString);
+            await conn.OpenAsync(ct);
 
-        const string sql = """
-            CREATE TABLE IF NOT EXISTS allowlist (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                process_name TEXT NOT NULL,
-                executable_path TEXT NOT NULL DEFAULT '',
-                remote_ip TEXT NOT NULL DEFAULT '',
-                reason TEXT NOT NULL DEFAULT '',
-                created_at_utc TEXT NOT NULL
-            );
+            const string sql = """
+                CREATE TABLE IF NOT EXISTS allowlist (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    process_name TEXT NOT NULL,
+                    executable_path TEXT NOT NULL DEFAULT '',
+                    remote_ip TEXT NOT NULL DEFAULT '',
+                    reason TEXT NOT NULL DEFAULT '',
+                    created_at_utc TEXT NOT NULL
+                );
 
-            CREATE TABLE IF NOT EXISTS process_tags (
-                executable_path TEXT PRIMARY KEY,
-                tag TEXT NOT NULL,
-                updated_at_utc TEXT NOT NULL
-            );
+                CREATE TABLE IF NOT EXISTS process_tags (
+                    executable_path TEXT PRIMARY KEY,
+                    tag TEXT NOT NULL,
+                    updated_at_utc TEXT NOT NULL
+                );
 
-            CREATE TABLE IF NOT EXISTS audit_events (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                timestamp_utc TEXT NOT NULL,
-                level TEXT NOT NULL,
-                source TEXT NOT NULL,
-                message TEXT NOT NULL,
-                process_id INTEGER NULL,
-                remote_ip TEXT NULL
-            );
+                CREATE TABLE IF NOT EXISTS audit_events (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    timestamp_utc TEXT NOT NULL,
+                    level TEXT NOT NULL,
+                    source TEXT NOT NULL,
+                    message TEXT NOT NULL,
+                    process_id INTEGER NULL,
+                    remote_ip TEXT NULL
+                );
 
-            CREATE TABLE IF NOT EXISTS connection_logs (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                captured_at_utc TEXT NOT NULL,
-                protocol TEXT NOT NULL,
-                process_name TEXT NOT NULL,
-                pid INTEGER NOT NULL,
-                parent_pid INTEGER NOT NULL,
-                local_endpoint TEXT NOT NULL,
-                remote_endpoint TEXT NOT NULL,
-                state TEXT NOT NULL,
-                domain TEXT NOT NULL,
-                country_code TEXT NOT NULL,
-                is_signed INTEGER NOT NULL,
-                risk_summary TEXT NOT NULL
-            );
-            CREATE INDEX IF NOT EXISTS idx_conn_captured ON connection_logs(captured_at_utc);
-            CREATE INDEX IF NOT EXISTS idx_audit_time ON audit_events(timestamp_utc);
-            """;
+                CREATE TABLE IF NOT EXISTS connection_logs (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    captured_at_utc TEXT NOT NULL,
+                    protocol TEXT NOT NULL,
+                    process_name TEXT NOT NULL,
+                    pid INTEGER NOT NULL,
+                    parent_pid INTEGER NOT NULL,
+                    local_endpoint TEXT NOT NULL,
+                    remote_endpoint TEXT NOT NULL,
+                    state TEXT NOT NULL,
+                    domain TEXT NOT NULL,
+                    country_code TEXT NOT NULL,
+                    is_signed INTEGER NOT NULL,
+                    risk_summary TEXT NOT NULL
+                );
+                CREATE INDEX IF NOT EXISTS idx_conn_captured ON connection_logs(captured_at_utc);
+                CREATE INDEX IF NOT EXISTS idx_audit_time ON audit_events(timestamp_utc);
+                """;
 
-        await using var cmd = conn.CreateCommand();
-        cmd.CommandText = sql;
-        await cmd.ExecuteNonQueryAsync(ct);
+            await using var cmd = conn.CreateCommand();
+            cmd.CommandText = sql;
+            await cmd.ExecuteNonQueryAsync(ct);
+            _sqliteReady = true;
+        }
+        catch
+        {
+            _sqliteReady = false;
+        }
     }
 
     public async Task LogConnectionsAsync(IEnumerable<ConnectionEntry> entries, CancellationToken ct = default)
     {
-        await using var conn = new SqliteConnection(_connectionString);
-        await conn.OpenAsync(ct);
-        await using var tx = await conn.BeginTransactionAsync(ct);
-
-        const string sql = """
-            INSERT INTO connection_logs
-            (captured_at_utc, protocol, process_name, pid, parent_pid, local_endpoint, remote_endpoint, state, domain, country_code, is_signed, risk_summary)
-            VALUES ($ts, $proto, $proc, $pid, $ppid, $local, $remote, $state, $domain, $cc, $signed, $risk);
-            """;
-
-        await using var cmd = conn.CreateCommand();
-        cmd.CommandText = sql;
-        cmd.Transaction = (SqliteTransaction)tx;
-
-        foreach (var e in entries)
+        if (!_sqliteReady) return;
+        try
         {
-            cmd.Parameters.Clear();
-            cmd.Parameters.AddWithValue("$ts", DateTimeOffset.UtcNow.ToString("O"));
-            cmd.Parameters.AddWithValue("$proto", e.Protocol.ToString());
-            cmd.Parameters.AddWithValue("$proc", e.ProcessName);
-            cmd.Parameters.AddWithValue("$pid", e.ProcessId);
-            cmd.Parameters.AddWithValue("$ppid", e.ParentProcessId);
-            cmd.Parameters.AddWithValue("$local", e.LocalEndpoint);
-            cmd.Parameters.AddWithValue("$remote", e.RemoteEndpoint);
-            cmd.Parameters.AddWithValue("$state", e.State);
-            cmd.Parameters.AddWithValue("$domain", e.Domain);
-            cmd.Parameters.AddWithValue("$cc", e.CountryCode);
-            cmd.Parameters.AddWithValue("$signed", e.IsSigned ? 1 : 0);
-            cmd.Parameters.AddWithValue("$risk", e.RiskSummary);
-            await cmd.ExecuteNonQueryAsync(ct);
-        }
+            await using var conn = new SqliteConnection(_connectionString);
+            await conn.OpenAsync(ct);
+            await using var tx = await conn.BeginTransactionAsync(ct);
 
-        await tx.CommitAsync(ct);
+            const string sql = """
+                INSERT INTO connection_logs
+                (captured_at_utc, protocol, process_name, pid, parent_pid, local_endpoint, remote_endpoint, state, domain, country_code, is_signed, risk_summary)
+                VALUES ($ts, $proto, $proc, $pid, $ppid, $local, $remote, $state, $domain, $cc, $signed, $risk);
+                """;
+
+            await using var cmd = conn.CreateCommand();
+            cmd.CommandText = sql;
+            cmd.Transaction = (SqliteTransaction)tx;
+
+            foreach (var e in entries)
+            {
+                cmd.Parameters.Clear();
+                cmd.Parameters.AddWithValue("$ts", DateTimeOffset.UtcNow.ToString("O"));
+                cmd.Parameters.AddWithValue("$proto", e.Protocol.ToString());
+                cmd.Parameters.AddWithValue("$proc", e.ProcessName);
+                cmd.Parameters.AddWithValue("$pid", e.ProcessId);
+                cmd.Parameters.AddWithValue("$ppid", e.ParentProcessId);
+                cmd.Parameters.AddWithValue("$local", e.LocalEndpoint);
+                cmd.Parameters.AddWithValue("$remote", e.RemoteEndpoint);
+                cmd.Parameters.AddWithValue("$state", e.State);
+                cmd.Parameters.AddWithValue("$domain", e.Domain);
+                cmd.Parameters.AddWithValue("$cc", e.CountryCode);
+                cmd.Parameters.AddWithValue("$signed", e.IsSigned ? 1 : 0);
+                cmd.Parameters.AddWithValue("$risk", e.RiskSummary);
+                await cmd.ExecuteNonQueryAsync(ct);
+            }
+
+            await tx.CommitAsync(ct);
+        }
+        catch { }
     }
 
     public async Task LogAuditAsync(string level, string source, string message, int? pid = null, string? remoteIp = null)
     {
+        if (!_sqliteReady)
+        {
+            lock (_memLock)
+            {
+                _memLogs.Insert(0, new AuditLogEntry(_nextMemId++, DateTimeOffset.UtcNow, level, source, message, pid, remoteIp));
+                if (_memLogs.Count > 200) _memLogs.RemoveAt(_memLogs.Count - 1);
+            }
+            return;
+        }
         try
         {
             await using var conn = new SqliteConnection(_connectionString);
@@ -477,116 +506,168 @@ public sealed class SqliteStorageService : IStorageService
         }
         catch
         {
-            // Журнал не повинен ламати основний робочий цикл
         }
     }
 
     public async Task<IReadOnlyList<AuditLogEntry>> GetRecentLogsAsync(int limit = 150, CancellationToken ct = default)
     {
-        var items = new List<AuditLogEntry>();
-        await using var conn = new SqliteConnection(_connectionString);
-        await conn.OpenAsync(ct);
-        await using var cmd = conn.CreateCommand();
-        cmd.CommandText = """
-            SELECT id, timestamp_utc, level, source, message, process_id, remote_ip
-            FROM audit_events
-            ORDER BY id DESC
-            LIMIT $limit;
-            """;
-        cmd.Parameters.AddWithValue("$limit", limit);
-
-        await using var reader = await cmd.ExecuteReaderAsync(ct);
-        while (await reader.ReadAsync(ct))
+        if (!_sqliteReady)
         {
-            items.Add(new AuditLogEntry(
-                reader.GetInt64(0),
-                DateTimeOffset.Parse(reader.GetString(1)),
-                reader.GetString(2),
-                reader.GetString(3),
-                reader.GetString(4),
-                reader.IsDBNull(5) ? null : reader.GetInt32(5),
-                reader.IsDBNull(6) ? null : reader.GetString(6)
-            ));
+            lock (_memLock) { return _memLogs.Take(limit).ToList(); }
         }
+        var items = new List<AuditLogEntry>();
+        try
+        {
+            await using var conn = new SqliteConnection(_connectionString);
+            await conn.OpenAsync(ct);
+            await using var cmd = conn.CreateCommand();
+            cmd.CommandText = """
+                SELECT id, timestamp_utc, level, source, message, process_id, remote_ip
+                FROM audit_events
+                ORDER BY id DESC
+                LIMIT $limit;
+                """;
+            cmd.Parameters.AddWithValue("$limit", limit);
 
+            await using var reader = await cmd.ExecuteReaderAsync(ct);
+            while (await reader.ReadAsync(ct))
+            {
+                items.Add(new AuditLogEntry(
+                    reader.GetInt64(0),
+                    DateTimeOffset.Parse(reader.GetString(1)),
+                    reader.GetString(2),
+                    reader.GetString(3),
+                    reader.GetString(4),
+                    reader.IsDBNull(5) ? null : reader.GetInt32(5),
+                    reader.IsDBNull(6) ? null : reader.GetString(6)
+                ));
+            }
+        }
+        catch { }
         return items;
     }
 
     public async Task<IReadOnlyList<AllowlistEntry>> GetAllowlistAsync(CancellationToken ct = default)
     {
-        var list = new List<AllowlistEntry>();
-        await using var conn = new SqliteConnection(_connectionString);
-        await conn.OpenAsync(ct);
-        await using var cmd = conn.CreateCommand();
-        cmd.CommandText = "SELECT id, process_name, executable_path, remote_ip, reason, created_at_utc FROM allowlist ORDER BY id DESC;";
-        await using var reader = await cmd.ExecuteReaderAsync(ct);
-        while (await reader.ReadAsync(ct))
+        if (!_sqliteReady)
         {
-            list.Add(new AllowlistEntry(
-                reader.GetInt64(0),
-                reader.GetString(1),
-                reader.GetString(2),
-                reader.GetString(3),
-                reader.GetString(4),
-                DateTimeOffset.Parse(reader.GetString(5))
-            ));
+            lock (_memLock) { return _memAllowlist.ToList(); }
         }
+        var list = new List<AllowlistEntry>();
+        try
+        {
+            await using var conn = new SqliteConnection(_connectionString);
+            await conn.OpenAsync(ct);
+            await using var cmd = conn.CreateCommand();
+            cmd.CommandText = "SELECT id, process_name, executable_path, remote_ip, reason, created_at_utc FROM allowlist ORDER BY id DESC;";
+            await using var reader = await cmd.ExecuteReaderAsync(ct);
+            while (await reader.ReadAsync(ct))
+            {
+                list.Add(new AllowlistEntry(
+                    reader.GetInt64(0),
+                    reader.GetString(1),
+                    reader.GetString(2),
+                    reader.GetString(3),
+                    reader.GetString(4),
+                    DateTimeOffset.Parse(reader.GetString(5))
+                ));
+            }
+        }
+        catch { }
         return list;
     }
 
     public async Task AddAllowlistAsync(string processName, string executablePath, string remoteIp, string reason)
     {
-        await using var conn = new SqliteConnection(_connectionString);
-        await conn.OpenAsync();
-        await using var cmd = conn.CreateCommand();
-        cmd.CommandText = """
-            INSERT INTO allowlist (process_name, executable_path, remote_ip, reason, created_at_utc)
-            VALUES ($proc, $path, $ip, $reason, $ts);
-            """;
-        cmd.Parameters.AddWithValue("$proc", processName);
-        cmd.Parameters.AddWithValue("$path", executablePath);
-        cmd.Parameters.AddWithValue("$ip", remoteIp);
-        cmd.Parameters.AddWithValue("$reason", reason);
-        cmd.Parameters.AddWithValue("$ts", DateTimeOffset.UtcNow.ToString("O"));
-        await cmd.ExecuteNonQueryAsync();
+        if (!_sqliteReady)
+        {
+            lock (_memLock)
+            {
+                _memAllowlist.Insert(0, new AllowlistEntry(_nextMemId++, processName, executablePath, remoteIp, reason, DateTimeOffset.UtcNow));
+            }
+            return;
+        }
+        try
+        {
+            await using var conn = new SqliteConnection(_connectionString);
+            await conn.OpenAsync();
+            await using var cmd = conn.CreateCommand();
+            cmd.CommandText = """
+                INSERT INTO allowlist (process_name, executable_path, remote_ip, reason, created_at_utc)
+                VALUES ($proc, $path, $ip, $reason, $ts);
+                """;
+            cmd.Parameters.AddWithValue("$proc", processName);
+            cmd.Parameters.AddWithValue("$path", executablePath);
+            cmd.Parameters.AddWithValue("$ip", remoteIp);
+            cmd.Parameters.AddWithValue("$reason", reason);
+            cmd.Parameters.AddWithValue("$ts", DateTimeOffset.UtcNow.ToString("O"));
+            await cmd.ExecuteNonQueryAsync();
+        }
+        catch { }
     }
 
     public async Task RemoveAllowlistAsync(long id)
     {
-        await using var conn = new SqliteConnection(_connectionString);
-        await conn.OpenAsync();
-        await using var cmd = conn.CreateCommand();
-        cmd.CommandText = "DELETE FROM allowlist WHERE id = $id;";
-        cmd.Parameters.AddWithValue("$id", id);
-        await cmd.ExecuteNonQueryAsync();
+        if (!_sqliteReady)
+        {
+            lock (_memLock) { _memAllowlist.RemoveAll(x => x.Id == id); }
+            return;
+        }
+        try
+        {
+            await using var conn = new SqliteConnection(_connectionString);
+            await conn.OpenAsync();
+            await using var cmd = conn.CreateCommand();
+            cmd.CommandText = "DELETE FROM allowlist WHERE id = $id;";
+            cmd.Parameters.AddWithValue("$id", id);
+            await cmd.ExecuteNonQueryAsync();
+        }
+        catch { }
     }
 
     public async Task SetProcessTagAsync(string executablePath, string tag)
     {
-        await using var conn = new SqliteConnection(_connectionString);
-        await conn.OpenAsync();
-        await using var cmd = conn.CreateCommand();
-        cmd.CommandText = """
-            INSERT INTO process_tags (executable_path, tag, updated_at_utc)
-            VALUES ($path, $tag, $ts)
-            ON CONFLICT(executable_path) DO UPDATE SET tag = $tag, updated_at_utc = $ts;
-            """;
-        cmd.Parameters.AddWithValue("$path", executablePath);
-        cmd.Parameters.AddWithValue("$tag", tag);
-        cmd.Parameters.AddWithValue("$ts", DateTimeOffset.UtcNow.ToString("O"));
-        await cmd.ExecuteNonQueryAsync();
+        if (!_sqliteReady)
+        {
+            lock (_memLock) { _memTags[executablePath] = tag; }
+            return;
+        }
+        try
+        {
+            await using var conn = new SqliteConnection(_connectionString);
+            await conn.OpenAsync();
+            await using var cmd = conn.CreateCommand();
+            cmd.CommandText = """
+                INSERT INTO process_tags (executable_path, tag, updated_at_utc)
+                VALUES ($path, $tag, $ts)
+                ON CONFLICT(executable_path) DO UPDATE SET tag = $tag, updated_at_utc = $ts;
+                """;
+            cmd.Parameters.AddWithValue("$path", executablePath);
+            cmd.Parameters.AddWithValue("$tag", tag);
+            cmd.Parameters.AddWithValue("$ts", DateTimeOffset.UtcNow.ToString("O"));
+            await cmd.ExecuteNonQueryAsync();
+        }
+        catch { }
     }
 
     public async Task<Dictionary<string, string>> GetProcessTagsAsync()
     {
+        if (!_sqliteReady)
+        {
+            lock (_memLock) { return new Dictionary<string, string>(_memTags, StringComparer.OrdinalIgnoreCase); }
+        }
         var dict = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        await using var conn = new SqliteConnection(_connectionString);
-        await conn.OpenAsync();
-        await using var cmd = conn.CreateCommand();
-        cmd.CommandText = "SELECT executable_path, tag FROM process_tags;";
-        await using var reader = await cmd.ExecuteReaderAsync();
-        while (await reader.ReadAsync())
-            dict[reader.GetString(0)] = reader.GetString(1);
+        try
+        {
+            await using var conn = new SqliteConnection(_connectionString);
+            await conn.OpenAsync();
+            await using var cmd = conn.CreateCommand();
+            cmd.CommandText = "SELECT executable_path, tag FROM process_tags;";
+            await using var reader = await cmd.ExecuteReaderAsync();
+            while (await reader.ReadAsync())
+                dict[reader.GetString(0)] = reader.GetString(1);
+        }
+        catch { }
         return dict;
     }
 

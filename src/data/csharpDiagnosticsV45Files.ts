@@ -311,6 +311,7 @@ public sealed record HashHistoryRecord(
 public sealed class HashHistoryService
 {
     private readonly string _connectionString;
+    private bool _sqliteReady;
 
     public HashHistoryService(string dbPath)
     {
@@ -320,10 +321,13 @@ public sealed class HashHistoryService
 
     private void EnsureSchema()
     {
-        using var conn = new SqliteConnection(_connectionString);
-        conn.Open();
-        using var cmd = conn.CreateCommand();
-        cmd.CommandText = @"
+        try
+        {
+            SQLitePCL.Batteries_V2.Init();
+            using var conn = new SqliteConnection(_connectionString);
+            conn.Open();
+            using var cmd = conn.CreateCommand();
+            cmd.CommandText = @"
 CREATE TABLE IF NOT EXISTS hash_history (
     sha256 TEXT PRIMARY KEY,
     file_path TEXT NOT NULL,
@@ -331,13 +335,22 @@ CREATE TABLE IF NOT EXISTS hash_history (
     tag TEXT NOT NULL DEFAULT '',
     checked_at_utc TEXT NOT NULL
 );";
-        cmd.ExecuteNonQuery();
+            cmd.ExecuteNonQuery();
+            _sqliteReady = true;
+        }
+        catch
+        {
+            _sqliteReady = false;
+        }
     }
 
     public void Upsert(HashHistoryRecord record)
     {
-        using var conn = new SqliteConnection(_connectionString);
-        conn.Open();
+        if (!_sqliteReady) return;
+        try
+        {
+            using var conn = new SqliteConnection(_connectionString);
+            conn.Open();
         using var cmd = conn.CreateCommand();
         cmd.CommandText = @"
 INSERT INTO hash_history (sha256, file_path, verdict, tag, checked_at_utc)
@@ -347,12 +360,16 @@ ON CONFLICT(sha256) DO UPDATE SET
     verdict = excluded.verdict,
     tag = excluded.tag,
     checked_at_utc = excluded.checked_at_utc;";
-        cmd.Parameters.AddWithValue("$sha", record.Sha256);
-        cmd.Parameters.AddWithValue("$path", record.FilePath);
-        cmd.Parameters.AddWithValue("$verdict", record.Verdict);
-        cmd.Parameters.AddWithValue("$tag", record.Tag);
-        cmd.Parameters.AddWithValue("$ts", record.CheckedAtUtc);
-        cmd.ExecuteNonQuery();
+            cmd.Parameters.AddWithValue("$sha", record.Sha256);
+            cmd.Parameters.AddWithValue("$path", record.FilePath);
+            cmd.Parameters.AddWithValue("$verdict", record.Verdict);
+            cmd.Parameters.AddWithValue("$tag", record.Tag);
+            cmd.Parameters.AddWithValue("$ts", record.CheckedAtUtc);
+            cmd.ExecuteNonQuery();
+        }
+        catch
+        {
+        }
     }
 
     public SafeResult<string> ExportJson(string targetPath, IReadOnlyList<HashHistoryRecord> rows)

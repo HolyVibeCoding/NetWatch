@@ -449,24 +449,138 @@ public sealed class WinReEnvironmentService
     stage: 'Stage 2',
     module: 'Міні-ігри',
     summary: 'Офлайн-модуль міні-ігор (Сапер, Змійка, 2048) для WPF-застосунку під час тривалого виконання SFC / DISM / CHKDSK у WinRE.',
-    content: `using CommunityToolkit.Mvvm.ComponentModel;
+    content: `using System.Collections.ObjectModel;
+using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
 namespace NetWatch.App.ViewModels;
 
+public sealed partial class MineCell : ObservableObject
+{
+    public int Row { get; init; }
+    public int Col { get; init; }
+    public bool IsMine { get; set; }
+    public int AdjacentMines { get; set; }
+
+    [ObservableProperty] private bool _isRevealed;
+    [ObservableProperty] private bool _isFlagged;
+    [ObservableProperty] private string _displayText = string.Empty;
+}
+
 public sealed partial class MiniGamesViewModel : ObservableObject
 {
-    [ObservableProperty] private string _activeGame = "Сапер";
-    [ObservableProperty] private int _minesweeperFlagsLeft = 10;
-    [ObservableProperty] private int _snakeScore;
-    [ObservableProperty] private int _game2048Score;
-    [ObservableProperty] private string _statusNote = "Працює повністю офлайн у WinRE та Windows 10/11.";
+    private const int Size = 9;
+    private const int MineCount = 10;
+    private bool _gameOver;
+
+    public ObservableCollection<MineCell> Cells { get; } = [];
+
+    [ObservableProperty] private int _minesweeperFlagsLeft = MineCount;
+    [ObservableProperty] private string _statusNote = "Сапер 9×9 (офлайн для WinRE) · ЛКМ відкрити · ПКМ прапорець";
+
+    public MiniGamesViewModel()
+    {
+        NewGame();
+    }
 
     [RelayCommand]
-    private void SelectGame(string gameName)
+    private void NewGame()
     {
-        ActiveGame = gameName;
-        StatusNote = $"Активна міні-гра: {gameName} (офлайн).";
+        _gameOver = false;
+        MinesweeperFlagsLeft = MineCount;
+        StatusNote = "Гра триває — знайдіть усі 10 мін!";
+        Cells.Clear();
+
+        for (int r = 0; r < Size; r++)
+        {
+            for (int c = 0; c < Size; c++)
+            {
+                Cells.Add(new MineCell { Row = r, Col = c });
+            }
+        }
+
+        var rng = Random.Shared;
+        int placed = 0;
+        while (placed < MineCount)
+        {
+            int idx = rng.Next(Cells.Count);
+            if (!Cells[idx].IsMine)
+            {
+                Cells[idx].IsMine = true;
+                placed++;
+            }
+        }
+
+        for (int r = 0; r < Size; r++)
+        {
+            for (int c = 0; c < Size; c++)
+            {
+                var cell = Cells[r * Size + c];
+                if (cell.IsMine) continue;
+                int count = 0;
+                for (int dr = -1; dr <= 1; dr++)
+                {
+                    for (int dc = -1; dc <= 1; dc++)
+                    {
+                        int nr = r + dr, nc = c + dc;
+                        if (nr >= 0 && nr < Size && nc >= 0 && nc < Size && Cells[nr * Size + nc].IsMine)
+                            count++;
+                    }
+                }
+                cell.AdjacentMines = count;
+            }
+        }
+    }
+
+    [RelayCommand]
+    private void RevealCell(MineCell? cell)
+    {
+        if (_gameOver || cell is null || cell.IsRevealed || cell.IsFlagged) return;
+
+        if (cell.IsMine)
+        {
+            _gameOver = true;
+            foreach (var c in Cells.Where(x => x.IsMine))
+            {
+                c.IsRevealed = true;
+                c.DisplayText = "*";
+            }
+            StatusNote = "Вибух! Натисніть «Нова гра».";
+            return;
+        }
+
+        FloodReveal(cell.Row, cell.Col);
+        if (Cells.Count(x => !x.IsMine && !x.IsRevealed) == 0)
+        {
+            _gameOver = true;
+            StatusNote = "Перемога! Усі безпечні клітинки відкрито.";
+        }
+    }
+
+    [RelayCommand]
+    private void ToggleFlag(MineCell? cell)
+    {
+        if (_gameOver || cell is null || cell.IsRevealed) return;
+        cell.IsFlagged = !cell.IsFlagged;
+        cell.DisplayText = cell.IsFlagged ? "F" : string.Empty;
+        MinesweeperFlagsLeft = MineCount - Cells.Count(x => x.IsFlagged);
+    }
+
+    private void FloodReveal(int r, int c)
+    {
+        if (r < 0 || r >= Size || c < 0 || c >= Size) return;
+        var cell = Cells[r * Size + c];
+        if (cell.IsRevealed || cell.IsFlagged || cell.IsMine) return;
+
+        cell.IsRevealed = true;
+        cell.DisplayText = cell.AdjacentMines > 0 ? cell.AdjacentMines.ToString() : "·";
+
+        if (cell.AdjacentMines == 0)
+        {
+            for (int dr = -1; dr <= 1; dr++)
+                for (int dc = -1; dc <= 1; dc++)
+                    if (dr != 0 || dc != 0) FloodReveal(r + dr, c + dc);
+        }
     }
 }
 `,

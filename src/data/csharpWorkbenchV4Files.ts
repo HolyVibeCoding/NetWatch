@@ -71,6 +71,7 @@ public sealed class SnapshotDiffService
     {
         try
         {
+            SQLitePCL.Batteries_V2.Init();
             await using var conn = new SqliteConnection($"Data Source={dbPath}");
             await conn.OpenAsync();
             await using var cmd = conn.CreateCommand();

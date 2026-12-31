@@ -702,6 +702,7 @@ public sealed partial class NetworkViewModel : ObservableObject
     summary: 'Каркасні ViewModel для модулів Stage 2/3: AutoRun, Uninstall & Monitor, Unlocker, Cleaner, Explorer + CMD, HTTP-лог.',
     content: `using System.Collections.ObjectModel;
 using System.Diagnostics;
+using System.IO;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Win32;
